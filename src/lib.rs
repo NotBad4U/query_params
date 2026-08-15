@@ -13,7 +13,7 @@
 //! ```ignore,
 //! #[macro_use]
 //! extern crate query_params;
-//! 
+//!
 //! #[derive(QueryParams)]
 //! struct PullRequestsParametersApi {
 //!     page: i32,
@@ -22,15 +22,24 @@
 //!     state: Vec<String>,
 //!     // .. other interesting fields ..
 //! }
-//! 
+//!
 //! let pr = PullRequestsParametersApi {
 //!     page: 2,
 //!     sort: true,
 //!     direction: "asc".to_string(),
 //!     state: vec!["open".to_string(), "closed".to_string()],
 //! };
-//! 
+//!
 //! pr.to_query_params();
+//! ```
+//!
+//! The derive also generates a `to_query_params_alphabetical()` method which
+//! serializes the fields sorted alphabetically by field name instead of
+//! following the declaration order:
+//!
+//! ```ignore,
+//! pr.to_query_params_alphabetical();
+//! // => "?direction=asc&page=2&sort=true&state=open,closed"
 //! ```
 //!
 //! ## What that generate
@@ -45,7 +54,7 @@
 //!     state: Vec<String>,
 //!     // .. other interesting fields ..
 //! }
-//! 
+//!
 //! // Code generate
 //! impl PullRequestsParametersApi {
 //!     fn to_query_params(&self) -> String {
@@ -56,6 +65,15 @@
 //!         return buf
 //!     }
 //!     // expect "?page=2&sort=true&direction=asc&state=open,closed" with the example above
+//!
+//!     fn to_query_params_alphabetical(&self) -> String {
+//!         let mut buf = String::from("?");
+//!
+//!         // Stuff to fill buf with the struct fields content, sorted alphabetically
+//!
+//!         return buf
+//!     }
+//!     // expect "?direction=asc&page=2&sort=true&state=open,closed" with the example above
 //! }  
 //! ```
 
@@ -78,24 +96,34 @@ pub fn derive_query_params(input: TokenStream) -> TokenStream {
     let name = &ast.ident;
     let (impl_generics, ty_generics, where_clause) = ast.generics.split_for_impl();
 
-    let query_params = gen_serialization_query_params(&ast.body);
+    let query_params = gen_serialization_query_params(&ast.body, false);
+    let query_params_alphabetical = gen_serialization_query_params(&ast.body, true);
 
     let gen = quote! {
         impl #impl_generics #name #ty_generics #where_clause {
             fn to_query_params(&self) -> String {
                 #query_params
             }
+
+            fn to_query_params_alphabetical(&self) -> String {
+                #query_params_alphabetical
+            }
         }
     };
 
-    gen.parse().expect(format!("An error occurred when parsing the tokens generate for {} struct",name).as_str())
+    gen.parse().unwrap_or_else(|_| {
+        panic!(
+            "An error occurred when parsing the tokens generate for {} struct",
+            name
+        )
+    })
 }
 
 /// yolo
-fn gen_serialization_query_params(body: &Body) -> quote::Tokens {
+fn gen_serialization_query_params(body: &Body, alphabetical: bool) -> quote::Tokens {
     match *body {
         Body::Struct(VariantData::Struct(ref fs)) => {
-            let query_params: Vec<quote::Tokens> = get_print_fields(fs);
+            let query_params: Vec<quote::Tokens> = get_print_fields(fs, alphabetical);
 
             quote! {
                 let mut buf = String::from("?");
@@ -108,18 +136,33 @@ fn gen_serialization_query_params(body: &Body) -> quote::Tokens {
                 return buf;
             }
         }
-        Body::Struct(VariantData::Tuple(_)) => panic!("#[derive(QueryParams)] is only defined for structs, not tuple"),
-        Body::Struct(VariantData::Unit) => panic!("#[derive(QueryParams)] is only defined for structs, not unit"),
+        Body::Struct(VariantData::Tuple(_)) => {
+            panic!("#[derive(QueryParams)] is only defined for structs, not tuple")
+        }
+        Body::Struct(VariantData::Unit) => {
+            panic!("#[derive(QueryParams)] is only defined for structs, not unit")
+        }
         Body::Enum(_) => panic!("#[derive(QueryParams)] is only defined for structs, not enum"),
     }
 }
 
 /// something cool
-fn get_print_fields(fields: &Vec<syn::Field>) -> Vec<quote::Tokens> {
-    fields.iter()
+fn get_print_fields(fields: &[syn::Field], alphabetical: bool) -> Vec<quote::Tokens> {
+    let mut fields: Vec<&syn::Field> = fields.iter().collect();
+    if alphabetical {
+        fields.sort_by(|a, b| {
+            a.ident
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .cmp(b.ident.as_ref().unwrap().as_ref())
+        });
+    }
+    fields
+        .iter()
         .map(|f| (&f.ident, &f.ty))
         .map(|(ident, ty)| match ty {
-            &syn::Ty::Path(_, ref path) => (ident, extract_type_name(path)),
+            syn::Ty::Path(_, path) => (ident, extract_type_name(path)),
             _ => unimplemented!(),
         })
         .map(|(ident, path)| match path {
@@ -130,12 +173,10 @@ fn get_print_fields(fields: &Vec<syn::Field>) -> Vec<quote::Tokens> {
         .collect()
 }
 
-
 #[inline]
 fn extract_type_name(path: &syn::Path) -> &str {
     path.segments.last().unwrap().ident.as_ref()
 }
-
 
 fn vec_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     quote! {
@@ -151,7 +192,6 @@ fn vec_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     }
 }
 
-
 fn option_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     quote! {
         if self.#ident.is_some() {
@@ -160,9 +200,8 @@ fn option_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     }
 }
 
-
 fn primitive_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
-    quote!{
+    quote! {
         buf.push_str(format!("{}={}&", stringify!(#ident), self.#ident).as_str())
     }
 }

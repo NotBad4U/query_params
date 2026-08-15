@@ -1,10 +1,9 @@
-[![Build Status](https://travis-ci.org/NotBad4U/query_params.svg?branch=master)](https://travis-ci.org/NotBad4U/query_params)
-[![Rust version]( https://img.shields.io/badge/rust-stable-blue.svg)]()
-
-
 # QueryParams Derive
 
-[Rust][rust] custom derive to automatically implement serialization to http query params for arbitrary structs. A simple `#[derive(QueryParams)]` will generate a function `to_query_params` for your struct.
+[![Build Status](https://travis-ci.org/NotBad4U/query_params.svg?branch=master)](https://travis-ci.org/NotBad4U/query_params)
+[![Rust version]( https://img.shields.io/badge/rust-stable-blue.svg)]
+
+[Rust][rust] custom derive to automatically implement serialization to http query params for arbitrary structs. A simple `#[derive(QueryParams)]` will generate the functions `to_query_params` and `to_query_params_alphabetical` for your struct.
 
 ## How it Works
 
@@ -30,6 +29,7 @@ fn main() {
     }
 
     println!("{}", pr.to_query_params()); // => ?page=2&sort=true&direction=asc&state=open,closed
+    println!("{}", pr.to_query_params_alphabetical()); // => ?direction=asc&page=2&sort=true&state=open,closed
 }
 ```
 
@@ -37,14 +37,15 @@ fn main() {
 
 It's as simple as two steps:
 
-1. Add `query_params` to your `Cargo.toml` 
-  * manually 
+1. Add `query_params` to your `Cargo.toml`
 
-  * or with [cargo-edit](https://github.com/killercup/cargo-edit):
+* manually
+
+* or with [cargo-edit](https://github.com/killercup/cargo-edit):
   
     `cargo add derive_builder`
 
-2. Annotate your struct with `#[derive(QueryParams)]`
+1. Annotate your struct with `#[derive(QueryParams)]`
 
 ## Disclaimer :exclamation:
 
