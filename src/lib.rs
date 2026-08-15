@@ -13,7 +13,7 @@
 //! ```ignore,
 //! #[macro_use]
 //! extern crate query_params;
-//! 
+//!
 //! #[derive(QueryParams)]
 //! struct PullRequestsParametersApi {
 //!     page: i32,
@@ -22,14 +22,14 @@
 //!     state: Vec<String>,
 //!     // .. other interesting fields ..
 //! }
-//! 
+//!
 //! let pr = PullRequestsParametersApi {
 //!     page: 2,
 //!     sort: true,
 //!     direction: "asc".to_string(),
 //!     state: vec!["open".to_string(), "closed".to_string()],
 //! };
-//! 
+//!
 //! pr.to_query_params();
 //! ```
 //!
@@ -54,7 +54,7 @@
 //!     state: Vec<String>,
 //!     // .. other interesting fields ..
 //! }
-//! 
+//!
 //! // Code generate
 //! impl PullRequestsParametersApi {
 //!     fn to_query_params(&self) -> String {
@@ -111,7 +111,12 @@ pub fn derive_query_params(input: TokenStream) -> TokenStream {
         }
     };
 
-    gen.parse().expect(format!("An error occurred when parsing the tokens generate for {} struct",name).as_str())
+    gen.parse().unwrap_or_else(|_| {
+        panic!(
+            "An error occurred when parsing the tokens generate for {} struct",
+            name
+        )
+    })
 }
 
 /// yolo
@@ -131,8 +136,12 @@ fn gen_serialization_query_params(body: &Body, alphabetical: bool) -> quote::Tok
                 return buf;
             }
         }
-        Body::Struct(VariantData::Tuple(_)) => panic!("#[derive(QueryParams)] is only defined for structs, not tuple"),
-        Body::Struct(VariantData::Unit) => panic!("#[derive(QueryParams)] is only defined for structs, not unit"),
+        Body::Struct(VariantData::Tuple(_)) => {
+            panic!("#[derive(QueryParams)] is only defined for structs, not tuple")
+        }
+        Body::Struct(VariantData::Unit) => {
+            panic!("#[derive(QueryParams)] is only defined for structs, not unit")
+        }
         Body::Enum(_) => panic!("#[derive(QueryParams)] is only defined for structs, not enum"),
     }
 }
@@ -149,10 +158,11 @@ fn get_print_fields(fields: &[syn::Field], alphabetical: bool) -> Vec<quote::Tok
                 .cmp(b.ident.as_ref().unwrap().as_ref())
         });
     }
-    fields.iter()
+    fields
+        .iter()
         .map(|f| (&f.ident, &f.ty))
         .map(|(ident, ty)| match ty {
-            &syn::Ty::Path(_, ref path) => (ident, extract_type_name(path)),
+            syn::Ty::Path(_, path) => (ident, extract_type_name(path)),
             _ => unimplemented!(),
         })
         .map(|(ident, path)| match path {
@@ -163,12 +173,10 @@ fn get_print_fields(fields: &[syn::Field], alphabetical: bool) -> Vec<quote::Tok
         .collect()
 }
 
-
 #[inline]
 fn extract_type_name(path: &syn::Path) -> &str {
     path.segments.last().unwrap().ident.as_ref()
 }
-
 
 fn vec_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     quote! {
@@ -184,7 +192,6 @@ fn vec_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     }
 }
 
-
 fn option_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     quote! {
         if self.#ident.is_some() {
@@ -193,9 +200,8 @@ fn option_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
     }
 }
 
-
 fn primitive_to_query_params(ident: &Option<syn::Ident>) -> quote::Tokens {
-    quote!{
+    quote! {
         buf.push_str(format!("{}={}&", stringify!(#ident), self.#ident).as_str())
     }
 }
