@@ -3,9 +3,7 @@
 [![Build Status](https://travis-ci.org/NotBad4U/query_params.svg?branch=master)](https://travis-ci.org/NotBad4U/query_params)
 [![Rust version]( https://img.shields.io/badge/rust-stable-blue.svg)]
 
-[Rust][rust] custom derive to automatically implement serialization to http query params for arbitrary structs. A simple `#[derive(QueryParams)]` will generate a function `to_query_params` for your struct.
-
-The same derive also generates a `to_query_params_alphabetical` function which serializes the fields sorted alphabetically by field name instead of following the declaration order.
+[Rust][rust] custom derive to automatically implement serialization to http query params for arbitrary structs. A simple `#[derive(QueryParams)]` will generate the functions `to_query_params` and `to_query_params_alphabetical` for your struct.
 
 ## How it Works
 
