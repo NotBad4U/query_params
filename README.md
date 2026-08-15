@@ -1,8 +1,7 @@
-[![Build Status](https://travis-ci.org/NotBad4U/query_params.svg?branch=master)](https://travis-ci.org/NotBad4U/query_params)
-[![Rust version]( https://img.shields.io/badge/rust-stable-blue.svg)]()
-
-
 # QueryParams Derive
+
+[![Build Status](https://travis-ci.org/NotBad4U/query_params.svg?branch=master)](https://travis-ci.org/NotBad4U/query_params)
+[![Rust version]( https://img.shields.io/badge/rust-stable-blue.svg)]
 
 [Rust][rust] custom derive to automatically implement serialization to http query params for arbitrary structs. A simple `#[derive(QueryParams)]` will generate a function `to_query_params` for your struct.
 
@@ -40,14 +39,15 @@ fn main() {
 
 It's as simple as two steps:
 
-1. Add `query_params` to your `Cargo.toml` 
-  * manually 
+1. Add `query_params` to your `Cargo.toml`
 
-  * or with [cargo-edit](https://github.com/killercup/cargo-edit):
+* manually
+
+* or with [cargo-edit](https://github.com/killercup/cargo-edit):
   
     `cargo add derive_builder`
 
-2. Annotate your struct with `#[derive(QueryParams)]`
+1. Annotate your struct with `#[derive(QueryParams)]`
 
 ## Disclaimer :exclamation:
 
