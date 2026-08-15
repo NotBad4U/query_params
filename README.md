@@ -6,6 +6,8 @@
 
 [Rust][rust] custom derive to automatically implement serialization to http query params for arbitrary structs. A simple `#[derive(QueryParams)]` will generate a function `to_query_params` for your struct.
 
+The same derive also generates a `to_query_params_alphabetical` function which serializes the fields sorted alphabetically by field name instead of following the declaration order.
+
 ## How it Works
 
 ```rust
@@ -30,6 +32,7 @@ fn main() {
     }
 
     println!("{}", pr.to_query_params()); // => ?page=2&sort=true&direction=asc&state=open,closed
+    println!("{}", pr.to_query_params_alphabetical()); // => ?direction=asc&page=2&sort=true&state=open,closed
 }
 ```
 

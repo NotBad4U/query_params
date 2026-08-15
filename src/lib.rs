@@ -33,6 +33,15 @@
 //! pr.to_query_params();
 //! ```
 //!
+//! The derive also generates a `to_query_params_alphabetical()` method which
+//! serializes the fields sorted alphabetically by field name instead of
+//! following the declaration order:
+//!
+//! ```ignore,
+//! pr.to_query_params_alphabetical();
+//! // => "?direction=asc&page=2&sort=true&state=open,closed"
+//! ```
+//!
 //! ## What that generate
 //!
 //!
@@ -56,6 +65,15 @@
 //!         return buf
 //!     }
 //!     // expect "?page=2&sort=true&direction=asc&state=open,closed" with the example above
+//!
+//!     fn to_query_params_alphabetical(&self) -> String {
+//!         let mut buf = String::from("?");
+//!
+//!         // Stuff to fill buf with the struct fields content, sorted alphabetically
+//!
+//!         return buf
+//!     }
+//!     // expect "?direction=asc&page=2&sort=true&state=open,closed" with the example above
 //! }  
 //! ```
 
@@ -78,12 +96,17 @@ pub fn derive_query_params(input: TokenStream) -> TokenStream {
     let name = &ast.ident;
     let (impl_generics, ty_generics, where_clause) = ast.generics.split_for_impl();
 
-    let query_params = gen_serialization_query_params(&ast.body);
+    let query_params = gen_serialization_query_params(&ast.body, false);
+    let query_params_alphabetical = gen_serialization_query_params(&ast.body, true);
 
     let gen = quote! {
         impl #impl_generics #name #ty_generics #where_clause {
             fn to_query_params(&self) -> String {
                 #query_params
+            }
+
+            fn to_query_params_alphabetical(&self) -> String {
+                #query_params_alphabetical
             }
         }
     };
@@ -92,10 +115,10 @@ pub fn derive_query_params(input: TokenStream) -> TokenStream {
 }
 
 /// yolo
-fn gen_serialization_query_params(body: &Body) -> quote::Tokens {
+fn gen_serialization_query_params(body: &Body, alphabetical: bool) -> quote::Tokens {
     match *body {
         Body::Struct(VariantData::Struct(ref fs)) => {
-            let query_params: Vec<quote::Tokens> = get_print_fields(fs);
+            let query_params: Vec<quote::Tokens> = get_print_fields(fs, alphabetical);
 
             quote! {
                 let mut buf = String::from("?");
@@ -115,7 +138,17 @@ fn gen_serialization_query_params(body: &Body) -> quote::Tokens {
 }
 
 /// something cool
-fn get_print_fields(fields: &Vec<syn::Field>) -> Vec<quote::Tokens> {
+fn get_print_fields(fields: &[syn::Field], alphabetical: bool) -> Vec<quote::Tokens> {
+    let mut fields: Vec<&syn::Field> = fields.iter().collect();
+    if alphabetical {
+        fields.sort_by(|a, b| {
+            a.ident
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .cmp(b.ident.as_ref().unwrap().as_ref())
+        });
+    }
     fields.iter()
         .map(|f| (&f.ident, &f.ty))
         .map(|(ident, ty)| match ty {
